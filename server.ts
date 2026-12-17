@@ -6,8 +6,16 @@ import { join } from "node:path";
 const ROOT = import.meta.dir;
 const DATA_DIR = join(ROOT, "data");
 const SHARED_PATH = join(DATA_DIR, "shared.json");
+const SHARED_CANDIDATES = [SHARED_PATH, join(ROOT, "shared.json")];
 const CONFIG_PATH = join(ROOT, "config.json");
-const ADMIN_HTML_PATH = join(ROOT, "public", "admin.html");
+const ADMIN_HTML_CANDIDATES = [join(ROOT, "public", "admin.html"), join(ROOT, "admin.html")];
+
+function findExistingPath(paths: string[]): string | null {
+  for (const p of paths) {
+    if (existsSync(p)) return p;
+  }
+  return null;
+}
 
 const DB_DIR = process.env.DATA_DIR || DATA_DIR;
 const DB_PATH = join(DB_DIR, "draxaar.db");
@@ -518,11 +526,16 @@ async function handleAdmin(req: Request, url: URL): Promise<Response> {
     const reportsRow = await dbGet<{ n: number }>("SELECT COUNT(*) AS n FROM activity_reports");
     let sharedBytes = 0;
     let sharedUpdatedAt = "";
-    try {
-      const st = statSync(SHARED_PATH);
-      sharedBytes = st.size;
-      sharedUpdatedAt = st.mtime.toISOString();
-    } catch {
+    let sharedFound = false;
+    const sharedPath = findExistingPath(SHARED_CANDIDATES);
+    if (sharedPath) {
+      try {
+        const st = statSync(sharedPath);
+        sharedBytes = st.size;
+        sharedUpdatedAt = st.mtime.toISOString();
+        sharedFound = true;
+      } catch {
+      }
     }
     return json({
       success: true,
@@ -532,7 +545,7 @@ async function handleAdmin(req: Request, url: URL): Promise<Response> {
       maintenance: await maintenanceEnabled(),
       maintenanceMessage: await maintenanceMessage(),
       allowedVersions: await allowedVersions(),
-      sharedJson: { exists: existsSync(SHARED_PATH), bytes: sharedBytes, updatedAt: sharedUpdatedAt },
+      sharedJson: { exists: sharedFound, bytes: sharedBytes, updatedAt: sharedUpdatedAt },
     });
   }
 
@@ -662,8 +675,12 @@ async function handleRequest(req: Request): Promise<Response> {
   }
 
   if (path === "/admin" || path === "/admin/") {
+    const adminPath = findExistingPath(ADMIN_HTML_CANDIDATES);
+    if (!adminPath) {
+      return new Response("Admin panel not found", { status: 404, headers: CORS_HEADERS });
+    }
     try {
-      const html = readFileSync(ADMIN_HTML_PATH, "utf8");
+      const html = readFileSync(adminPath, "utf8");
       return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", ...CORS_HEADERS } });
     } catch {
       return new Response("Admin panel not found", { status: 404, headers: CORS_HEADERS });
@@ -720,10 +737,11 @@ async function handleRequest(req: Request): Promise<Response> {
   }
 
   if (path === "/shared.json") {
-    if (!existsSync(SHARED_PATH)) {
+    const sharedPath = findExistingPath(SHARED_CANDIDATES);
+    if (!sharedPath) {
       return fail("shared.json not found", 404);
     }
-    const raw = readFileSync(SHARED_PATH);
+    const raw = readFileSync(sharedPath);
     return new Response(raw, {
       headers: { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS },
     });
