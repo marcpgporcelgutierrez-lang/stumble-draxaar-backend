@@ -1,0 +1,21 @@
+databases:
+  - name: draxaar-db
+    plan: free
+    databaseName: draxaar
+    user: draxaar
+
+services:
+  - type: web
+    name: stumble-draxaar-backend
+    runtime: node
+    plan: free
+    buildCommand: bun install
+    startCommand: bun server.ts
+    healthCheckPath: /
+    envVars:
+      - key: ADMIN_KEY
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: draxaar-db
+          property: connectionString

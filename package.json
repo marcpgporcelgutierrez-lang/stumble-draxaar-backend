@@ -1,0 +1,11 @@
+{
+  "name": "stumble-draxaar-backend",
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "private": true,
+  "scripts": {
+    "start": "bun server.ts"
+  },
+  "type": "module"
+}

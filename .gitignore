@@ -1,0 +1,4 @@
+node_modules/
+data/draxaar.db
+data/draxaar.db-*
+.env
